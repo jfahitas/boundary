@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Boundary Performance Manager</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #0f0515;
+            --panel-bg: rgba(255, 255, 255, 0.04);
+            --border-color: rgba(255, 255, 255, 0.1);
+            --text-color: #e0e0e0;
+            --text-muted: rgba(255, 255, 255, 0.6);
+            --accent-color: #ffb3b3;
+            --brand-color: #500000;
+            --success-color: #2ecc71;
+            --warning-color: #f1c40f;
+            --error-color: #e74c3c;
+            --info-color: #80d8ff;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(ellipse at top, #0f0515 0%, #1a0a1a 30%, #2d1b2e 70%, #0f0515 100%);
+            color: var(--text-color);
+            line-height: 1.6;
+        }
+
+        .app-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .header-section {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        .main-title {
+            font-size: clamp(28px, 5vw, 42px);
+            font-weight: 600;
+            background: linear-gradient(135deg, #ffffff, var(--accent-color));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .main-subtitle {
+            font-size: 18px;
+            color: var(--text-muted);
+        }
+
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: fadeInUp 0.5s; }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .scenario-selection-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+        }
+        .scenario-card {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 1.5rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .scenario-card:hover {
+            transform: translateY(-5px);
+            background: rgba(80, 0, 0, 0.3);
+            border-color: var(--accent-color);
+        }
+        .scenario-card h3 { color: var(--accent-color); margin-bottom: 0.5rem; }
+
+        .phase-header {
+            text-align: center;
+            margin-bottom: 2rem;
+            padding: 1.5rem;
+            background: rgba(80, 0, 0, 0.2);
+            border-radius: 16px;
+        }
+        .phase-title { font-size: 1.5rem; font-weight: 600; color: #fff; }
+        .phase-description { color: var(--text-muted); }
+
+        .main-layout {
+            display: grid;
+            grid-template-columns: 1fr 320px;
+            gap: 2rem;
+        }
+
+        .decision-panel {
+            background: var(--panel-bg);
+            border-radius: 16px;
+            padding: 2rem;
+        }
+        
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+        }
+        .sidebar-section {
+            background: var(--panel-bg);
+            border-radius: 16px;
+            border: 1px solid var(--border-color);
+            padding: 1.5rem;
+        }
+        .sidebar-title {
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--accent-color);
+            margin-bottom: 1rem;
+        }
+        .sidebar-content ul {
+            list-style: none;
+            padding-left: 0;
+        }
+        .sidebar-content li {
+            font-size: 0.9rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        .step-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: var(--accent-color);
+            margin-bottom: 1rem;
+        }
+        
+        .step-instruction {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 1.5rem;
+        }
+
+        .choice-option {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 1rem;
+            cursor: pointer;
+            margin-bottom: 1rem;
+            transition: all 0.2s ease;
+        }
+        .choice-option:hover {
+            border-color: var(--accent-color);
+            background: rgba(80, 0, 0, 0.3);
+        }
+        .choice-option.disabled {
+            opacity: 0.6;
+            pointer-events: none;
+        }
+        
+        .btn {
+            padding: 12px 25px; border: none; border-radius: 10px; cursor: pointer;
+            font-weight: 600; font-size: 14px; transition: all 0.3s ease;
+            width: 100%;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #2ecc71, #27ae60); color: white;
+        }
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+        }
+
+        .results-panel { display: none; }
+        .results-panel.show { display: block; }
+        
+        .feedback-section { background: rgba(255, 255, 255, 0.04); border-radius: 14px; padding: 20px; text-align: center; }
+        .feedback-title { font-size: 1.5rem; font-weight: 600; color: var(--accent-color); margin-bottom: 12px; }
+        .final-score { font-size: 3rem; font-weight: 700; color: var(--success-color); margin-bottom: 1rem; }
+        .next-step-section { text-align: center; margin-top: 30px; }
+        
+        .choice-feedback {
+            margin-top: 1.5rem;
+            padding: 1rem;
+            border-radius: 8px;
+            background: rgba(0,0,0,0.2);
+            animation: fadeIn 0.5s;
+        }
+        .feedback-item { margin-bottom: 1rem; }
+        .feedback-item:last-child { margin-bottom: 0; }
+        .feedback-item h5 {
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+        .feedback-item p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+        .optimal-choice h5 { color: var(--success-color); }
+        .your-choice h5 { color: var(--error-color); }
+
+        .tag-celebrate { background: var(--success-color); color: #fff; }
+        .tag-check-in { background: var(--info-color); color: #002c50; }
+        .tag-redirect { background: var(--warning-color); color: #5c4100; }
+        .tag-re-evaluate { background: var(--error-color); color: #fff; }
+
+        @media (max-width: 900px) {
+            .main-layout { grid-template-columns: 1fr; }
+            .sidebar { order: -1; }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <header class="header-section">
+            <h1 class="main-title">Boundary Performance Manager</h1>
+            <p class="main-subtitle">Performance Conversations Without Direct Authority</p>
+        </header>
+
+        <div id="main-view">
+            <div id="intro" class="tab-content active">
+                <h2 style="color: #ffb3b3; margin-bottom: 10px; text-align: center;">Welcome!</h2>
+                <p style="text-align: center; color: var(--text-muted); margin-bottom: 20px;">Select a scenario to practice your performance conversation skills.</p>
+                <div class="scenario-selection-grid"></div>
+            </div>
+
+            <div id="scenario" class="tab-content">
+                <!-- Scenario content will be injected here -->
+            </div>
+
+            <div id="results" class="tab-content results-panel">
+                <div class="phase-header" style="text-align:center;">
+                    <h2 class="phase-title">Scenario Debrief</h2>
+                </div>
+                <div class="feedback-section">
+                    <h3 class="feedback-title" id="final-title">Great Effort!</h3>
+                    <p>Your final score for this scenario is:</p>
+                    <div class="final-score" id="final-score-value">--</div>
+                    <div id="final-feedback"></div>
+                </div>
+                <div class="next-step-section">
+                    <button class="btn btn-secondary" id="backToMenuBtn">Back to Scenarios</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const scenarioContainer = document.getElementById('scenario');
+            const introContainer = document.getElementById('intro');
+            const resultsContainer = document.getElementById('results');
+
+            let score;
+            let currentScenario;
+
+            const scenarios = [
+                {
+                    title: "Peer Deadline Issues",
+                    situation: "A peer from another department consistently provides late inputs, which is now affecting your project timelines.",
+                    correctDiagnosis: "Redirect",
+                    choices: [
+                        { text: "Start by stating the facts: 'I've noticed the last three reports have arrived after our agreed deadline.'", isOptimal: true, rationale: "This is the best approach. It uses the 'Observation' part of the CONNECT model, focusing on objective facts without blame." },
+                        { text: "Start by asking about their workload: 'You seem really busy lately, is everything okay?'", rationale: "This is a good, empathetic start (Check-in), but it avoids the core performance issue and may not lead to a resolution." },
+                        { text: "Start by stating the impact on you: 'Your late reports are making my team fall behind.'", rationale: "This approach can sound accusatory and may make your peer defensive, hindering a collaborative solution." }
+                    ]
+                },
+                {
+                    title: "Cross-Department Quality Slip",
+                    situation: "Another department's work, which is an input for your team, has started to show a noticeable drop in quality.",
+                    correctDiagnosis: "Check-in",
+                    choices: [
+                        { text: "Start by asking for a formal quality review meeting.", rationale: "This escalates the issue immediately to a formal process, which can seem overly aggressive for an initial quality slip." },
+                        { text: "Start by asking if they've noticed any recent challenges: 'I wanted to check in on how the new workflow is feeling for your team.'", isOptimal: true, rationale: "This is the optimal choice. A Check-in is the right first step to understand the situation collaboratively before deciding if a Redirect is needed." },
+                        { text: "Start by demanding better quality work from their manager.", rationale: "Escalating to a manager without talking to your peer first damages the relationship and bypasses an opportunity for direct problem-solving." }
+                    ]
+                },
+                {
+                    title: "Senior Leader Communication Gaps",
+                    situation: "A senior leader has significantly improved their communication with your team after you gave them feedback, but some small gaps remain.",
+                    correctDiagnosis: "Celebrate",
+                    choices: [
+                        { text: "Start by pointing out the remaining communication gaps.", rationale: "Leading with criticism, even if valid, will undermine the positive progress and can damage your relationship with a senior leader." },
+                        { text: "Don't say anything, as it's not your place to give more feedback to a senior leader.", rationale: "This misses a key opportunity to reinforce positive change and build on the momentum for further improvement." },
+                        { text: "Start by genuinely praising the specific improvements: 'I wanted to say thank you. The new weekly updates have made a huge difference for my team.'", isOptimal: true, rationale: "This is the best approach. Leading with genuine celebration reinforces the positive change and makes it much easier to frame a small, future request for improvement." }
+                    ]
+                }
+            ];
+            
+            function renderScenario(scenarioId) {
+                currentScenario = scenarios[scenarioId];
+                score = 0;
+                
+                const conversationTypes = ["Celebrate", "Check-in", "Redirect", "Re-evaluate"];
+                let choicesHTML = '';
+                conversationTypes.forEach(type => {
+                    choicesHTML += `<div class="choice-option" data-type="${type}"><p>${type}</p></div>`;
+                });
+
+                scenarioContainer.innerHTML = `
+                    <div class="phase-header">
+                        <h3 class="phase-title">${currentScenario.title}</h3>
+                        <p class="phase-description">${currentScenario.situation}</p>
+                    </div>
+                    <div class="main-layout">
+                        <div class="decision-panel" id="decision-panel">
+                            <div id="step1-diagnosis">
+                                <h3 class="step-title">Step 1: Diagnose the Conversation</h3>
+                                <p class="step-instruction">Based on the situation, which type of conversation is needed most right now?</p>
+                                ${choicesHTML}
+                                <div id="feedback1" class="choice-feedback" style="display:none;"></div>
+                            </div>
+                            <div id="step2-initiate" style="display:none; margin-top: 2rem;"></div>
+                        </div>
+                        <aside class="sidebar">
+                            <div class="sidebar-section">
+                                <h3 class="sidebar-title">Conversation Types</h3>
+                                <div class="sidebar-content">
+                                    <ul>
+                                        <li><strong>Celebrate:</strong> Reinforce positive behaviors.</li>
+                                        <li><strong>Check-in:</strong> Maintain current standards.</li>
+                                        <li><strong>Redirect:</strong> Adjust approach before problems grow.</li>
+                                        <li><strong>Re-evaluate:</strong> Assess if the current path is viable.</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </aside>
+                    </div>
+                `;
+                
+                document.querySelectorAll('#step1-diagnosis .choice-option').forEach(btn => {
+                    btn.addEventListener('click', handleDiagnosis);
+                });
+            }
+
+            function handleDiagnosis(event) {
+                const selectedType = event.currentTarget.dataset.type;
+                document.querySelectorAll('#step1-diagnosis .choice-option').forEach(btn => btn.classList.add('disabled'));
+
+                const feedbackBox = document.getElementById('feedback1');
+                let feedbackHTML = '';
+
+                if (selectedType === currentScenario.correctDiagnosis) {
+                    score += 50;
+                    event.currentTarget.style.borderColor = 'var(--success-color)';
+                    feedbackHTML = `<div class="feedback-item optimal-choice"><h5>Correct!</h5><p>This situation calls for a <strong>${currentScenario.correctDiagnosis}</strong> conversation.</p></div>`;
+                } else {
+                    event.currentTarget.style.borderColor = 'var(--error-color)';
+                    document.querySelector(`#step1-diagnosis .choice-option[data-type="${currentScenario.correctDiagnosis}"]`).style.borderColor = 'var(--success-color)';
+                    feedbackHTML = `<div class="feedback-item your-choice"><h5>Your Choice: ${selectedType}</h5><p>While that's an option, the situation is best handled with a <strong>${currentScenario.correctDiagnosis}</strong> conversation first.</p></div>`;
+                }
+                
+                feedbackBox.innerHTML = feedbackHTML;
+                feedbackBox.style.display = 'block';
+
+                setTimeout(() => {
+                    renderInitiateStep();
+                }, 2000);
+            }
+
+            function renderInitiateStep() {
+                const initiateStep = document.getElementById('step2-initiate');
+                let choicesHTML = '';
+                currentScenario.choices.forEach((choice, index) => {
+                    choicesHTML += `<div class="choice-option" data-index="${index}"><p>${choice.text}</p></div>`;
+                });
+
+                initiateStep.innerHTML = `
+                    <h3 class="step-title">Step 2: Initiate the Conversation</h3>
+                    <p class="step-instruction">Choose the most effective way to begin the conversation.</p>
+                    ${choicesHTML}
+                    <div id="feedback2" class="choice-feedback" style="display:none;"></div>
+                `;
+                initiateStep.style.display = 'block';
+
+                document.querySelectorAll('#step2-initiate .choice-option').forEach(btn => {
+                    btn.addEventListener('click', handleInitiateChoice);
+                });
+            }
+
+            function handleInitiateChoice(event) {
+                const selectedIndex = parseInt(event.currentTarget.dataset.index);
+                const selectedChoice = currentScenario.choices[selectedIndex];
+                 document.querySelectorAll('#step2-initiate .choice-option').forEach(btn => btn.classList.add('disabled'));
+
+                const feedbackBox = document.getElementById('feedback2');
+                let feedbackHTML = '';
+                const optimalChoice = currentScenario.choices.find(c => c.isOptimal);
+
+                if (selectedChoice.isOptimal) {
+                    score += 50;
+                    event.currentTarget.style.borderColor = 'var(--success-color)';
+                    feedbackHTML = `<div class="feedback-item optimal-choice"><h5>Optimal Choice:</h5><p>${optimalChoice.rationale}</p></div>`;
+                } else {
+                    event.currentTarget.style.borderColor = 'var(--error-color)';
+                    document.querySelector(`#step2-initiate .choice-option[data-index="${currentScenario.choices.indexOf(optimalChoice)}"]`).style.borderColor = 'var(--success-color)';
+                    feedbackHTML = `
+                        <div class="feedback-item optimal-choice"><h5>Optimal Choice:</h5><p>${optimalChoice.rationale}</p></div>
+                        <div class="feedback-item your-choice"><h5>Your Choice:</h5><p>${selectedChoice.rationale}</p></div>
+                    `;
+                }
+
+                feedbackBox.innerHTML = feedbackHTML;
+                feedbackBox.style.display = 'block';
+
+                setTimeout(showResults, 4000);
+            }
+
+            function showResults() {
+                scenarioContainer.classList.remove('active');
+                resultsContainer.classList.add('active');
+                
+                const finalScoreEl = document.getElementById('final-score-value');
+                const finalFeedbackEl = document.getElementById('final-feedback');
+                const finalTitleEl = document.getElementById('final-title');
+
+                finalScoreEl.textContent = `${score} / 100`;
+                
+                if (score >= 90) {
+                    finalTitleEl.textContent = "Excellent!";
+                    finalFeedbackEl.innerHTML = "<p>You perfectly diagnosed the situation and chose the best way to initiate the conversation. This approach builds trust and leads to effective outcomes.</p>";
+                    finalScoreEl.style.color = 'var(--success-color)';
+                } else if (score >= 50) {
+                    finalTitleEl.textContent = "Solid Performance!";
+                    finalFeedbackEl.innerHTML = "<p>You correctly identified at least one key part of the process. Review the feedback to see how you can improve either your diagnosis or your opening statement for even better results.</p>";
+                    finalScoreEl.style.color = 'var(--warning-color)';
+                } else {
+                    finalTitleEl.textContent = "Room for Improvement";
+                    finalFeedbackEl.innerHTML = "<p>This was a challenging scenario. The key to these conversations is accurately diagnosing the situation first, then choosing an opening that reduces defensiveness and invites collaboration.</p>";
+                    finalScoreEl.style.color = 'var(--error-color)';
+                }
+            }
+
+            function startScenario(scenarioId) {
+                introContainer.classList.remove('active');
+                resultsContainer.classList.remove('active');
+                scenarioContainer.classList.add('active');
+                renderScenario(scenarioId);
+            }
+            
+            function showIntro() {
+                const grid = introContainer.querySelector('.scenario-selection-grid');
+                grid.innerHTML = '';
+                scenarios.forEach((scenario, index) => {
+                    grid.innerHTML += `<div class="scenario-card" data-scenario-id="${index}"><h3>${scenario.title}</h3></div>`;
+                });
+                 document.querySelectorAll('.scenario-card').forEach(card => {
+                    card.addEventListener('click', (e) => startScenario(parseInt(e.currentTarget.dataset.scenarioId)));
+                });
+            }
+
+            document.getElementById('backToMenuBtn').addEventListener('click', () => {
+                 resultsContainer.classList.remove('active');
+                 introContainer.classList.add('active');
+            });
+            
+            showIntro();
+        });
+    </script>
+</body>
+</html>
